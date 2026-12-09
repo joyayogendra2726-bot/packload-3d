@@ -1,0 +1,17 @@
+PackLoad 3D Global — 4-Step Zero-Server Launch Guide
+=====================================================
+
+1. UPLOAD TO GITHUB PAGES (FREE HOSTING):
+   - Create a new public GitHub repository (e.g., packload-3d).
+   - Upload 'index.html' and 'robots.txt' to the root folder.
+   - Go to Settings -> Pages -> Branch: main -> Save.
+   - Your site will be live in 60 seconds!
+
+2. CONNECT PAYMENTS & ADS (OPTIONAL):
+   - Open 'index.html' and find MONETIZATION_CONFIG near the bottom <script>.
+   - Paste your LemonSqueezy / Stripe Payment Link into LEMONSQUEEZY_CHECKOUT_URL.
+   - Paste your Freight Affiliate link into FREIGHT_AFFILIATE_URL.
+   - Paste your Google AdSense script in <head> when approved.
+
+3. SUBMIT TO GOOGLE SEARCH:
+   - Open Google Search Console and submit your GitHub Pages URL.
