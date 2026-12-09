@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PackLoad 3D Pro — Global CBM, Multi-SKU Load &amp; Freight Calculator</title>
+  <meta name="description" content="Free 3D Container Load & CBM Calculator. Pack 20ft, 40ft, High Cube & Euro Pallets with Mixed SKUs, Air Volumetric Weight & Branded PDF Manifest." />
+  <meta name="keywords" content="3D CBM calculator, container load calculator, 40ft container capacity, Amazon FBA box calculator, freight volumetric weight" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:title" content="PackLoad 3D Global — Free 3D CBM & Container Load Calculator" />
+  <meta property="og:description" content="Calculate CBM, 3D container packing, payload limits, and shipping cost per box instantly in your browser." />
+  <meta property="og:type" content="website" />
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #080d18;
+      color: #e2e8f0;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    #viewport3d {
+      touch-action: none;
+      cursor: grab;
+    }
+    #viewport3d:active {
+      cursor: grabbing;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #manifestModalContent, #manifestModalContent * { visibility: visible; }
+      #manifestModalContent {
+        position: absolute; left: 0; top: 0; width: 100%;
+        background: #fff !important; color: #000 !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 shadow-lg shadow-indigo-500/20">
+          <i data-lucide="box" class="h-5 w-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold text-white sm:text-lg">PackLoad 3D Global</h1>
+            <span id="planBadge" class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+              Free Plan
+            </span>
+          </div>
+          <p id="headerSub" class="text-xs text-slate-400">3D Multi-SKU Container Load, CBM &amp; Freight Planner</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="langSelect" class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-semibold text-slate-200 focus:border-cyan-500 focus:outline-none">
+          <option value="en">EN</option>
+          <option value="gu">ગુજરાતી</option>
+          <option value="hi">हिन्दी</option>
+          <option value="es">ES</option>
+        </select>
+        <select id="currencySelect" class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-semibold text-slate-200 focus:border-cyan-500 focus:outline-none">
+          <option value="USD">$ USD</option>
+          <option value="INR">₹ INR</option>
+          <option value="EUR">€ EUR</option>
+          <option value="GBP">£ GBP</option>
+          <option value="AED">AED</option>
+        </select>
+        <button id="proUpgradeBtn" type="button" class="flex items-center gap-1 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow hover:brightness-110">
+          <i data-lucide="crown" class="h-3.5 w-3.5"></i>
+          <span id="proBtnLabel">Go Pro ($9/mo)</span>
+        </button>
+        <button id="exportCsvBtn" type="button" class="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">
+          <i data-lucide="download" class="h-3.5 w-3.5"></i>
+          <span class="hidden sm:inline">Export CSV</span>
+        </button>
+        <button id="printManifestBtn" type="button" class="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500">
+          <i data-lucide="file-text" class="h-3.5 w-3.5"></i>
+          <span class="hidden sm:inline">PDF Manifest</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+    <!-- Top KPI Results -->
+    <div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="glass-card rounded-2xl p-3.5">
+        <div id="lblKpi1" class="text-[11px] text-slate-400">Total Volume (CBM)</div>
+        <div id="kpiCbm" class="mt-1 text-xl font-extrabold text-cyan-400">0.00 m³</div>
+        <div id="kpiCft" class="text-[10px] text-slate-500">0.0 ft³</div>
+      </div>
+      <div class="glass-card rounded-2xl p-3.5">
+        <div id="lblKpi2" class="text-[11px] text-slate-400">Boxes Fit / Loaded</div>
+        <div id="kpiFit" class="mt-1 text-xl font-extrabold text-emerald-400">0 / 0</div>
+        <div id="kpiUtil" class="text-[10px] text-slate-500">Space Used: 0%</div>
+      </div>
+      <div class="glass-card rounded-2xl p-3.5">
+        <div id="lblKpi3" class="text-[11px] text-slate-400">Payload &amp; Air Weight</div>
+        <div id="kpiAirWt" class="mt-1 text-xl font-extrabold text-amber-400">0 kg</div>
+        <div id="kpiGrossWt" class="text-[10px] text-slate-500">Actual: 0 kg (0% Max)</div>
+      </div>
+      <div class="glass-card rounded-2xl p-3.5">
+        <div id="lblKpi4" class="text-[11px] text-slate-400">Freight Cost / Box</div>
+        <div id="kpiCostBox" class="mt-1 text-xl font-extrabold text-white">$0.00</div>
+        <div id="kpiTotalFreight" class="text-[10px] text-slate-500">Container: $1,850</div>
+      </div>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-12">
+      <!-- LEFT: Container + Multi-SKU Box Manager -->
+      <section class="space-y-4 lg:col-span-5">
+        <div class="glass-card rounded-2xl p-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 id="lblContStep" class="text-sm font-bold text-white">1. Container / Freight Mode</h2>
+            <select id="unitSelect" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-cyan-300">
+              <option value="cm">cm / kg</option>
+              <option value="inch">inch / kg</option>
+              <option value="mm">mm / kg</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-cont="20ft" class="cont-btn rounded-xl border border-cyan-500/50 bg-cyan-500/15 p-2.5 text-left text-xs">
+              <div class="font-bold text-white">20ft Standard</div>
+              <div class="text-[10px] text-slate-400">589 × 235 × 239 cm (33 m³)</div>
+            </button>
+            <button type="button" data-cont="40ft" class="cont-btn rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-left text-xs hover:border-slate-700">
+              <div class="font-bold text-white">40ft Standard</div>
+              <div class="text-[10px] text-slate-400">1203 × 235 × 239 cm (67 m³)</div>
+            </button>
+            <button type="button" data-cont="40hc" class="cont-btn rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-left text-xs hover:border-slate-700">
+              <div class="font-bold text-white">40ft High Cube</div>
+              <div class="text-[10px] text-slate-400">1203 × 235 × 269 cm (76 m³)</div>
+            </button>
+            <button type="button" data-cont="pallet" class="cont-btn rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-left text-xs hover:border-slate-700">
+              <div class="font-bold text-white">Euro Pallet</div>
+              <div class="text-[10px] text-slate-400">120 × 80 × 150 cm (1.44 m³)</div>
+            </button>
+          </div>
+
+          <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+            <label for="freightPrice" class="text-slate-400">Est. Container Freight ($ USD):</label>
+            <input id="freightPrice" type="number" min="0" value="1850" class="calc-input w-28 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-right font-bold text-white focus:border-cyan-500 focus:outline-none" />
+          </div>
+
+          <!-- Add / Edit Box SKU -->
+          <div class="mt-5 border-t border-slate-800 pt-4">
+            <div class="mb-2.5 flex items-center justify-between">
+              <h2 id="lblBoxStep" class="text-sm font-bold text-white">2. Add Carton / SKU</h2>
+              <span id="skuLimitHint" class="text-[10px] text-slate-400">Free: 1 SKU • Pro: Unlimited</span>
+            </div>
+
+            <div class="mb-2.5 grid grid-cols-12 gap-2 text-xs">
+              <input id="skuName" type="text" value="Master Carton A" placeholder="SKU Name" class="col-span-8 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white focus:border-cyan-500 focus:outline-none" />
+              <label class="col-span-4 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-2 text-[11px] text-slate-300">
+                <input id="skuFragile" type="checkbox" class="h-3.5 w-3.5 accent-amber-500" />
+                <span>Fragile</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label for="boxL" class="mb-1 block text-[11px] text-slate-400">L (<span class="unit-lbl">cm</span>)</label>
+                <input id="boxL" type="number" min="1" value="60" class="calc-input w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-white focus:border-cyan-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="boxW" class="mb-1 block text-[11px] text-slate-400">W (<span class="unit-lbl">cm</span>)</label>
+                <input id="boxW" type="number" min="1" value="40" class="calc-input w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-white focus:border-cyan-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="boxH" class="mb-1 block text-[11px] text-slate-400">H (<span class="unit-lbl">cm</span>)</label>
+                <input id="boxH" type="number" min="1" value="40" class="calc-input w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-white focus:border-cyan-500 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label for="boxQty" class="mb-1 block text-[11px] text-slate-400">Quantity</label>
+                <input id="boxQty" type="number" min="1" max="5000" value="120" class="calc-input w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-white focus:border-cyan-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="boxWt" class="mb-1 block text-[11px] text-slate-400">Weight/Box (kg)</label>
+                <input id="boxWt" type="number" min="0.1" step="0.1" value="14.5" class="calc-input w-full rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-white focus:border-cyan-500 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="mt-3 flex gap-2">
+              <button id="updatePrimarySkuBtn" type="button" class="flex-1 rounded-xl bg-cyan-500 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400">
+                Update SKU #1
+              </button>
+              <button id="addExtraSkuBtn" type="button" class="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/15 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25">
+                + Add Mixed SKU
+              </button>
+            </div>
+
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              <button type="button" data-preset="fba" class="preset-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-medium text-slate-300 hover:border-cyan-500/50">
+                Amazon FBA Carton
+              </button>
+              <button type="button" data-preset="garment" class="preset-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-medium text-slate-300 hover:border-cyan-500/50">
+                Export Garment Box
+              </button>
+              <button type="button" data-preset="parts" class="preset-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-medium text-slate-300 hover:border-cyan-500/50">
+                Industrial Spare Box
+              </button>
+            </div>
+          </div>
+
+          <!-- Active SKU List -->
+          <div id="skuList" class="mt-4 space-y-2 border-t border-slate-800 pt-3"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: 3D Container + Automated Revenue Channels -->
+      <section class="space-y-4 lg:col-span-7">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="lbl3dTitle" class="text-sm font-bold text-white">Live 3D Multi-SKU Container View</h2>
+              <p id="packSummaryText" class="text-xs text-slate-400">Drag to rotate • Scroll to zoom</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="getQuoteBtn" type="button" class="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500">
+                <i data-lucide="ship" class="h-3.5 w-3.5"></i>
+                <span>Live Freight Quotes</span>
+              </button>
+              <button id="resetCamBtn" type="button" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800">
+                Reset View
+              </button>
+            </div>
+          </div>
+
+          <div id="viewportWrap" class="relative h-80 w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 sm:h-96">
+            <canvas id="viewport3d" class="block h-full w-full"></canvas>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span id="orientationHint">Optimal Orientation: Auto-Calculated</span>
+            <span id="maxCapacityHint" class="font-semibold text-cyan-300">Max Capacity: Auto</span>
+            <span id="weightWarningHint" class="font-semibold text-emerald-400">Payload Safe ✓</span>
+          </div>
+        </div>
+
+        <!-- Automated AdSense / Affiliate Revenue Slot (Hidden in Pro Mode) -->
+        <div id="adSlotBanner" class="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">SPONSORED</span>
+            <span class="text-slate-300">Save up to 28% on FCL/LCL Sea Freight from Mundra, Nhava Sheva &amp; Shenzhen.</span>
+          </div>
+          <button id="adCtaBtn" type="button" class="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 font-bold text-amber-300 hover:bg-amber-500/25">
+            Compare Rates →
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Pro Upgrade Modal (Stripe / License Key Ready) -->
+  <div id="proModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl border border-amber-500/40 bg-slate-900 p-6 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">PACKLOAD 3D PRO</span>
+        <button id="closeProModalBtn" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <h3 class="mt-3 text-lg font-bold text-white">Unlock Unlimited Mixed-SKU &amp; Branded PDF</h3>
+      <ul class="mt-3 space-y-2 text-xs text-slate-300">
+        <li>✓ Unlimited Mixed Box SKUs inside one 3D container</li>
+        <li>✓ Branded Export Packing Manifest PDF (for Customs &amp; Buyers)</li>
+        <li>✓ Zero Ads + Priority Freight Rate Estimator</li>
+      </ul>
+      <div class="mt-5 rounded-xl border border-slate-800 bg-slate-950 p-3 text-center">
+        <div class="text-2xl font-extrabold text-white">$9 <span class="text-xs font-normal text-slate-400">/ month</span></div>
+        <div class="text-[11px] text-emerald-400">Connect Stripe / LemonSqueezy / Play Billing here</div>
+      </div>
+      <div class="mt-4 grid grid-cols-2 gap-2.5">
+        <button id="activateProDemoBtn" type="button" class="rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400">
+          Test Pro Unlock (Free Demo)
+        </button>
+        <button id="cancelProModalBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700">
+          Continue Free
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Freight Affiliate Quote Modal -->
+  <div id="quoteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl border border-emerald-500/40 bg-slate-900 p-6 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300">AFFILIATE QUOTE ENGINE</span>
+        <button id="closeQuoteModalBtn" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <h3 class="mt-3 text-base font-bold text-white">Instant Sea &amp; Air Freight Estimates</h3>
+      <p id="quoteSummarySub" class="mt-1 text-xs text-slate-400">Based on your current container load:</p>
+      <div id="quotePartnersList" class="mt-4 space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Branded Print / PDF Manifest Modal -->
+  <div id="manifestModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div id="manifestModalContent" class="w-full max-w-2xl rounded-2xl border border-slate-700 bg-white p-6 text-slate-900 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">EXPORT PACKING MANIFEST</h3>
+          <p class="text-xs text-slate-500">Generated by PackLoad 3D Global • Print or Save as PDF</p>
+        </div>
+        <div class="no-print flex gap-2">
+          <button id="doPrintBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500">
+            Print / Save PDF
+          </button>
+          <button id="closeManifestBtn" type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100">
+            Close
+          </button>
+        </div>
+      </div>
+      <div id="manifestBody" class="mt-4 space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 hidden rounded-xl border border-cyan-500/40 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-cyan-200 shadow-xl"></div>
+
+  <script>
+
+    // === MONETIZATION CONFIG (Paste your live links here before GitHub Pages upload) ===
+    const MONETIZATION_CONFIG = {
+      LEMONSQUEEZY_CHECKOUT_URL: '', // e.g. 'https://yourstore.lemonsqueezy.com/buy/xxxx'
+      FREIGHT_AFFILIATE_URL: '',     // e.g. 'https://www.freightos.com/?ref=yourid'
+      ADSENSE_PUB_ID: ''             // e.g. 'ca-pub-xxxxxxxxxxxxxxxx'
+    };
+
+    const containers = {
+      '20ft': { name: '20ft Standard', l: 589, w: 235, h: 239, maxKg: 28200, defaultFreight: 1850 },
+      '40ft': { name: '40ft Standard', l: 1203, w: 235, h: 239, maxKg: 28800, defaultFreight: 2400 },
+      '40hc': { name: '40ft High Cube', l: 1203, w: 235, h: 269, maxKg: 28600, defaultFreight: 2650 },
+      'pallet': { name: 'Euro Pallet', l: 120, w: 80, h: 150, maxKg: 1500, defaultFreight: 320 }
+    };
+
+    const currencyRates = {
+      USD: { sym: '$', rate: 1 },
+      INR: { sym: '₹', rate: 84.5 },
+      EUR: { sym: '€', rate: 0.92 },
+      GBP: { sym: '£', rate: 0.79 },
+      AED: { sym: 'AED ', rate: 3.67 }
+    };
+
+    const skuColors = [0x0ea5e9, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xf43f5e];
+
+    const langPack = {
+      en: { sub: '3D Multi-SKU Container Load, CBM & Freight Planner', k1: 'Total Volume (CBM)', k2: 'Boxes Fit / Loaded', k3: 'Payload & Air Weight', k4: 'Freight Cost / Box', s1: '1. Container / Freight Mode', s2: '2. Add Carton / SKU', v3d: 'Live 3D Multi-SKU Container View' },
+      gu: { sub: '3D મલ્ટી-SKU કન્ટેનર લોડ, CBM અને ફ્રેઇટ પ્લાનર', k1: 'કુલ વોલ્યુમ (CBM)', k2: 'બોક્સ ફિટ / લોડેડ', k3: 'વજન અને એર વેઇટ', k4: '૧ બોક્સનો ભાડા ખર્ચ', s1: '૧. કન્ટેનર / મોડ પસંદ કરો', s2: '૨. કાર્ટન / SKU ઉમેરો', v3d: 'લાઇવ 3D કન્ટેનર વ્યૂ' },
+      hi: { sub: '3D मल्टी-SKU कंटेनर लोड, CBM और फ्रेट प्लानर', k1: 'कुल वॉल्यूम (CBM)', k2: 'बॉक्स फिट / लोडेड', k3: 'वजन और एयर वेट', k4: 'प्रति बॉक्स भाड़ा खर्च', s1: '१. कंटेनर चुनें', s2: '२. कार्टन / SKU जोड़ें', v3d: 'लाइव 3D कंटेनर व्यू' },
+      es: { sub: 'Planificador 3D Multi-SKU de Carga y Flete CBM', k1: 'Volumen Total (CBM)', k2: 'Cajas Cargadas', k3: 'Peso Real y Aéreo', k4: 'Costo Flete / Caja', s1: '1. Contenedor / Modo', s2: '2. Agregar Caja / SKU', v3d: 'Vista 3D en Vivo' }
+    };
+
+    let isPro = false;
+    let activeContKey = '20ft';
+    let skus = [
+      { id: 'sku_1', name: 'Master Carton A', l: 60, w: 40, h: 40, qty: 120, wt: 14.5, fragile: false, color: skuColors[0] }
+    ];
+    let lastSummary = {};
+
+    // --- Three.js Setup ---
+    const canvas = document.getElementById('viewport3d');
+    const wrap = document.getElementById('viewportWrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050912);
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(12, 18, 10);
+    scene.add(dirLight);
+
+    const containerGroup = new THREE.Group();
+    scene.add(containerGroup);
+
+    let camTheta = 0.75, camPhi = 0.95, camDist = 14, isDragging = false, prevX = 0, prevY = 0;
+
+    function updateCamera() {
+      camera.position.x = camDist * Math.sin(camPhi) * Math.cos(camTheta);
+      camera.position.y = camDist * Math.cos(camPhi);
+      camera.position.z = camDist * Math.sin(camPhi) * Math.sin(camTheta);
+      camera.lookAt(0, 0, 0);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      camTheta -= (e.clientX - prevX) * 0.008;
+      camPhi = Math.max(0.25, Math.min(1.48, camPhi - (e.clientY - prevY) * 0.008));
+      prevX = e.clientX; prevY = e.clientY;
+      updateCamera();
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist = Math.max(6, Math.min(28, camDist + e.deltaY * 0.01));
+      updateCamera();
+    }, { passive: false });
+
+    function resizeRenderer() {
+      const w = wrap.clientWidth || 600;
+      const h = wrap.clientHeight || 360;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    function toCm(val, unit) {
+      if (unit === 'inch') return val * 2.54;
+      if (unit === 'mm') return val * 0.1;
+      return val;
+    }
+
+    function renderSkuList() {
+      const box = document.getElementById('skuList');
+      box.innerHTML = skus.map((s, idx) => `
+        <div class="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="h-3 w-3 shrink-0 rounded-sm" style="background-color: #${s.color.toString(16).padStart(6, '0')}"></span>
+            <div class="min-w-0">
+              <div class="truncate font-bold text-white">${s.name} ${s.fragile ? '⚠️' : ''}</div>
+              <div class="text-[10px] text-slate-400">${s.l}×${s.w}×${s.h} cm • ${s.qty} pcs • ${s.wt} kg</div>
+            </div>
+          </div>
+          ${idx > 0 ? `<button type="button" data-del="${s.id}" class="del-sku-btn rounded p-1 text-rose-400 hover:bg-slate-800">✕</button>` : '<span class="text-[10px] text-cyan-400 font-semibold">Primary</span>'}
+        </div>
+      `).join('');
+    }
+
+    function calculateAndRender() {
+      const cont = containers[activeContKey];
+      const cur = currencyRates[document.getElementById('currencySelect').value];
+      const freightUsd = Math.max(0, parseFloat(document.getElementById('freightPrice').value) || 0);
+
+      let totalReqQty = 0, totalCbm = 0, totalGrossWt = 0;
+      skus.forEach(s => {
+        totalReqQty += s.qty;
+        totalCbm += ((s.l * s.w * s.h) / 1e6) * s.qty;
+        totalGrossWt += s.wt * s.qty;
+      });
+
+      const contCbm = (cont.l * cont.w * cont.h) / 1e6;
+      const totalCft = totalCbm * 35.3147;
+      const volWtAir = totalCbm * 167;
+      const chargeableAir = Math.max(totalGrossWt, volWtAir);
+      const wtPct = Math.round((totalGrossWt / cont.maxKg) * 100);
+
+      // 3D Sequential Shelf-Packing across SKUs
+      while (containerGroup.children.length > 0) containerGroup.remove(containerGroup.children[0]);
+      const scale = 8 / Math.max(cont.l, cont.w, cont.h);
+      const cL = cont.l * scale, cH = cont.h * scale, cW = cont.w * scale;
+
+      const frame = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(cL, cH, cW)),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+      );
+      containerGroup.add(frame);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(cL, cW),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      floor.rotation.x = Math.PI / 2;
+      floor.position.y = -cH / 2;
+      containerGroup.add(floor);
+
+      let curX = 0, curY = 0, curZ = 0;
+      let rowDepthZ = 0, layerHeightY = 0;
+      let loadedCount = 0, loadedCbm = 0, drawnMeshes = 0;
+
+      skus.forEach(s => {
+        // Choose best upright orientation
+        const fitA = Math.floor(cont.l / s.l) * Math.floor(cont.w / s.w);
+        const fitB = Math.floor(cont.l / s.w) * Math.floor(cont.w / s.l);
+        const bL = fitB > fitA ? s.w : s.l;
+        const bW = fitB > fitA ? s.l : s.w;
+        const bH = s.h;
+
+        const boxGeo = new THREE.BoxGeometry(bL * scale * 0.96, bH * scale * 0.96, bW * scale * 0.96);
+        const boxEdges = new THREE.EdgesGeometry(boxGeo);
+        const mat = new THREE.MeshLambertMaterial({ color: s.color });
+
+        for (let i = 0; i < s.qty; i++) {
+          if (curX + bL > cont.l) {
+            curX = 0;
+            curZ += rowDepthZ;
+            rowDepthZ = 0;
+          }
+          if (curZ + bW > cont.w) {
+            curX = 0;
+            curZ = 0;
+            curY += layerHeightY;
+            layerHeightY = 0;
+            rowDepthZ = 0;
+          }
+          if (curY + bH > cont.h) break; // Container full
+
+          if (drawnMeshes < 450) {
+            const mesh = new THREE.Mesh(boxGeo, mat);
+            mesh.position.set(
+              -cL / 2 + (curX + bL / 2) * scale,
+              -cH / 2 + (curY + bH / 2) * scale,
+              -cW / 2 + (curZ + bW / 2) * scale
+            );
+            mesh.add(new THREE.LineSegments(boxEdges, new THREE.LineBasicMaterial({ color: 0x020617 })));
+            containerGroup.add(mesh);
+            drawnMeshes++;
+          }
+
+          curX += bL;
+          rowDepthZ = Math.max(rowDepthZ, bW);
+          layerHeightY = Math.max(layerHeightY, bH);
+          loadedCount++;
+          loadedCbm += (bL * bW * bH) / 1e6;
+        }
+      });
+
+      const utilPct = contCbm > 0 ? Math.min(100, Math.round((loadedCbm / contCbm) * 100)) : 0;
+      const totalFreightCur = freightUsd * cur.rate;
+      const costPerBox = loadedCount > 0 ? totalFreightCur / loadedCount : 0;
+
+      document.getElementById('kpiCbm').textContent = `${totalCbm.toFixed(2)} m³`;
+      document.getElementById('kpiCft').textContent = `${totalCft.toFixed(1)} ft³`;
+      document.getElementById('kpiFit').textContent = `${loadedCount} / ${totalReqQty}`;
+      document.getElementById('kpiUtil').textContent = `Space Used: ${utilPct}%`;
+      document.getElementById('kpiAirWt').textContent = `${Math.round(chargeableAir).toLocaleString()} kg`;
+      document.getElementById('kpiGrossWt').textContent = `Actual: ${totalGrossWt.toFixed(0)} kg (${wtPct}% Max)`;
+      document.getElementById('kpiCostBox').textContent = `${cur.sym}${costPerBox.toFixed(2)}`;
+      document.getElementById('kpiTotalFreight').textContent = `Container: ${cur.sym}${Math.round(totalFreightCur).toLocaleString()}`;
+
+      const wtEl = document.getElementById('weightWarningHint');
+      if (totalGrossWt > cont.maxKg) {
+        wtEl.textContent = `OVERWEIGHT! Exceeds ${cont.maxKg.toLocaleString()} kg limit`;
+        wtEl.className = 'font-semibold text-rose-400';
+      } else {
+        wtEl.textContent = `Payload Safe (${wtPct}% of ${cont.maxKg.toLocaleString()} kg) ✓`;
+        wtEl.className = 'font-semibold text-emerald-400';
+      }
+
+      document.getElementById('packSummaryText').textContent = loadedCount < totalReqQty
+        ? `${totalReqQty - loadedCount} boxes overflow — switch to 40ft / High Cube`
+        : `All ${totalReqQty} boxes packed across ${skus.length} SKU(s) • Drag to rotate`;
+
+      lastSummary = { cont, totalReqQty, loadedCount, totalCbm, utilPct, totalGrossWt, chargeableAir, cur, costPerBox };
+    }
+
+    // --- Event Listeners ---
+    document.querySelectorAll('.cont-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeContKey = btn.dataset.cont;
+        document.getElementById('freightPrice').value = containers[activeContKey].defaultFreight;
+        document.querySelectorAll('.cont-btn').forEach(b => {
+          b.className = 'cont-btn rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-left text-xs hover:border-slate-700';
+        });
+        btn.className = 'cont-btn rounded-xl border border-cyan-500/50 bg-cyan-500/15 p-2.5 text-left text-xs';
+        calculateAndRender();
+      });
+    });
+
+    document.getElementById('updatePrimarySkuBtn').addEventListener('click', () => {
+      const unit = document.getElementById('unitSelect').value;
+      skus[0].name = document.getElementById('skuName').value.trim() || 'Master Carton A';
+      skus[0].l = toCm(Math.max(1, parseFloat(document.getElementById('boxL').value) || 1), unit);
+      skus[0].w = toCm(Math.max(1, parseFloat(document.getElementById('boxW').value) || 1), unit);
+      skus[0].h = toCm(Math.max(1, parseFloat(document.getElementById('boxH').value) || 1), unit);
+      skus[0].qty = Math.max(1, parseInt(document.getElementById('boxQty').value, 10) || 1);
+      skus[0].wt = Math.max(0.1, parseFloat(document.getElementById('boxWt').value) || 1);
+      skus[0].fragile = document.getElementById('skuFragile').checked;
+      renderSkuList();
+      calculateAndRender();
+      showToast('Updated Primary SKU!');
+    });
+
+    document.getElementById('addExtraSkuBtn').addEventListener('click', () => {
+      if (!isPro && skus.length >= 1) {
+        document.getElementById('proModal').classList.remove('hidden');
+        document.getElementById('proModal').classList.add('flex');
+        return;
+      }
+      const unit = document.getElementById('unitSelect').value;
+      const color = skuColors[skus.length % skuColors.length];
+      skus.push({
+        id: 'sku_' + Date.now(),
+        name: document.getElementById('skuName').value.trim() || `Mixed SKU #${skus.length + 1}`,
+        l: toCm(Math.max(1, parseFloat(document.getElementById('boxL').value) || 30), unit),
+        w: toCm(Math.max(1, parseFloat(document.getElementById('boxW').value) || 25), unit),
+        h: toCm(Math.max(1, parseFloat(document.getElementById('boxH').value) || 20), unit),
+        qty: Math.max(1, parseInt(document.getElementById('boxQty').value, 10) || 40),
+        wt: Math.max(0.1, parseFloat(document.getElementById('boxWt').value) || 8),
+        fragile: document.getElementById('skuFragile').checked,
+        color
+      });
+      renderSkuList();
+      calculateAndRender();
+      showToast('Added Mixed SKU to 3D Container!');
+    });
+
+    document.getElementById('skuList').addEventListener('click', (e) => {
+      const btn = e.target.closest('.del-sku-btn');
+      if (!btn) return;
+      skus = skus.filter(s => s.id !== btn.dataset.del);
+      renderSkuList();
+      calculateAndRender();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('unitSelect').value = 'cm';
+        document.querySelectorAll('.unit-lbl').forEach(el => { el.textContent = 'cm'; });
+        if (btn.dataset.preset === 'fba') {
+          document.getElementById('skuName').value = 'Amazon FBA Carton';
+          document.getElementById('boxL').value = 55; document.getElementById('boxW').value = 40; document.getElementById('boxH').value = 35;
+          document.getElementById('boxQty').value = 180; document.getElementById('boxWt').value = 12;
+        } else if (btn.dataset.preset === 'garment') {
+          document.getElementById('skuName').value = 'Export Garment Box';
+          document.getElementById('boxL').value = 60; document.getElementById('boxW').value = 45; document.getElementById('boxH').value = 45;
+          document.getElementById('boxQty').value = 140; document.getElementById('boxWt').value = 16;
+        } else {
+          document.getElementById('skuName').value = 'Industrial Spare Box';
+          document.getElementById('boxL').value = 40; document.getElementById('boxW').value = 30; document.getElementById('boxH').value = 30;
+          document.getElementById('boxQty').value = 320; document.getElementById('boxWt').value = 22;
+        }
+        document.getElementById('updatePrimarySkuBtn').click();
+      });
+    });
+
+    document.getElementById('unitSelect').addEventListener('change', (e) => {
+      document.querySelectorAll('.unit-lbl').forEach(el => { el.textContent = e.target.value; });
+    });
+    document.getElementById('currencySelect').addEventListener('change', calculateAndRender);
+    document.getElementById('freightPrice').addEventListener('input', calculateAndRender);
+
+    document.getElementById('langSelect').addEventListener('change', (e) => {
+      const p = langPack[e.target.value] || langPack.en;
+      document.getElementById('headerSub').textContent = p.sub;
+      document.getElementById('lblKpi1').textContent = p.k1;
+      document.getElementById('lblKpi2').textContent = p.k2;
+      document.getElementById('lblKpi3').textContent = p.k3;
+      document.getElementById('lblKpi4').textContent = p.k4;
+      document.getElementById('lblContStep').textContent = p.s1;
+      document.getElementById('lblBoxStep').textContent = p.s2;
+      document.getElementById('lbl3dTitle').textContent = p.v3d;
+    });
+
+    // Pro Modal Controls
+    document.getElementById('proUpgradeBtn').addEventListener('click', () => {
+      document.getElementById('proModal').classList.remove('hidden');
+      document.getElementById('proModal').classList.add('flex');
+    });
+    document.getElementById('closeProModalBtn').addEventListener('click', () => {
+      document.getElementById('proModal').classList.add('hidden');
+      document.getElementById('proModal').classList.remove('flex');
+    });
+    document.getElementById('cancelProModalBtn').addEventListener('click', () => {
+      document.getElementById('proModal').classList.add('hidden');
+      document.getElementById('proModal').classList.remove('flex');
+    });
+    document.getElementById('activateProDemoBtn').addEventListener('click', () => {
+      if (MONETIZATION_CONFIG.LEMONSQUEEZY_CHECKOUT_URL) { window.open(MONETIZATION_CONFIG.LEMONSQUEEZY_CHECKOUT_URL, '_blank'); return; }
+      isPro = true;
+      document.getElementById('planBadge').textContent = 'PRO ACTIVE ★';
+      document.getElementById('planBadge').className = 'rounded-full border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300';
+      document.getElementById('proBtnLabel').textContent = 'Pro Unlocked';
+      document.getElementById('skuLimitHint').textContent = 'Pro: Unlimited SKUs Unlocked';
+      document.getElementById('adSlotBanner').classList.add('hidden');
+      document.getElementById('proModal').classList.add('hidden');
+      document.getElementById('proModal').classList.remove('flex');
+      showToast('Pro Unlocked! Mixed SKUs & Branded PDF Manifest ready.');
+    });
+
+    // Quote Affiliate Modal
+    function openQuoteModal() {
+      const s = lastSummary;
+      document.getElementById('quoteSummarySub').textContent = `For ${s.totalCbm.toFixed(2)} m³ (${s.cont.name}) • ${Math.round(s.totalGrossWt)} kg`;
+      document.getElementById('quotePartnersList').innerHTML = [
+        { name: 'Maersk Spot / Global FCL', eta: '18–22 Days', est: Math.round(s.cont.defaultFreight * 0.94) },
+        { name: 'Freightos Multi-Carrier', eta: '15–20 Days', est: Math.round(s.cont.defaultFreight * 0.89) },
+        { name: 'DHL Global Forwarding (Air/LCL)', eta: '5–7 Days', est: Math.round(s.totalCbm * 185) }
+      ].map(q => `
+        <div class="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div>
+            <div class="font-bold text-white">${q.name}</div>
+            <div class="text-[11px] text-slate-400">Transit: ${q.eta}</div>
+          </div>
+          <div class="text-right">
+            <div class="font-extrabold text-emerald-400">$${q.est.toLocaleString()}</div>
+            <div class="text-[10px] text-amber-300">Affiliate Lead</div>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('quoteModal').classList.remove('hidden');
+      document.getElementById('quoteModal').classList.add('flex');
+    }
+    document.getElementById('getQuoteBtn').addEventListener('click', openQuoteModal);
+    document.getElementById('adCtaBtn').addEventListener('click', openQuoteModal);
+    document.getElementById('closeQuoteModalBtn').addEventListener('click', () => {
+      document.getElementById('quoteModal').classList.add('hidden');
+      document.getElementById('quoteModal').classList.remove('flex');
+    });
+
+    // Branded PDF Manifest
+    document.getElementById('printManifestBtn').addEventListener('click', () => {
+      if (!isPro) {
+        document.getElementById('proModal').classList.remove('hidden');
+        document.getElementById('proModal').classList.add('flex');
+        return;
+      }
+      const s = lastSummary;
+      document.getElementById('manifestBody').innerHTML = `
+        <div class="grid grid-cols-2 gap-3 rounded-lg bg-slate-100 p-3">
+          <div><strong>Container:</strong> ${s.cont.name}</div>
+          <div><strong>Total CBM:</strong> ${s.totalCbm.toFixed(2)} m³ (${s.utilPct}% Used)</div>
+          <div><strong>Loaded Boxes:</strong> ${s.loadedCount} / ${s.totalReqQty}</div>
+          <div><strong>Gross Weight:</strong> ${s.totalGrossWt.toFixed(1)} kg</div>
+        </div>
+        <table class="w-full border-collapse border border-slate-300 text-left">
+          <thead>
+            <tr class="bg-slate-100">
+              <th class="border border-slate-300 p-2">SKU</th>
+              <th class="border border-slate-300 p-2">Dimensions (cm)</th>
+              <th class="border border-slate-300 p-2">Qty</th>
+              <th class="border border-slate-300 p-2">Total Wt</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${skus.map(item => `
+              <tr>
+                <td class="border border-slate-300 p-2 font-semibold">${item.name}</td>
+                <td class="border border-slate-300 p-2">${item.l.toFixed(1)} × ${item.w.toFixed(1)} × ${item.h.toFixed(1)}</td>
+                <td class="border border-slate-300 p-2">${item.qty}</td>
+                <td class="border border-slate-300 p-2">${(item.qty * item.wt).toFixed(1)} kg</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      document.getElementById('manifestModal').classList.remove('hidden');
+      document.getElementById('manifestModal').classList.add('flex');
+    });
+    document.getElementById('closeManifestBtn').addEventListener('click', () => {
+      document.getElementById('manifestModal').classList.add('hidden');
+      document.getElementById('manifestModal').classList.remove('flex');
+    });
+    document.getElementById('doPrintBtn').addEventListener('click', () => window.print());
+
+    document.getElementById('resetCamBtn').addEventListener('click', () => {
+      camTheta = 0.75; camPhi = 0.95; camDist = 14; updateCamera();
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const s = lastSummary;
+      const rows = [
+        ['SKU', 'L(cm)', 'W(cm)', 'H(cm)', 'Qty', 'Wt/Box(kg)', 'Container', 'Total CBM'],
+        ...skus.map(x => [x.name, x.l, x.w, x.h, x.qty, x.wt, s.cont.name, s.totalCbm.toFixed(3)])
+      ];
+      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'packload_3d_manifest.csv'; a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported packload_3d_manifest.csv!');
+    });
+
+    window.addEventListener('resize', resizeRenderer);
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeRenderer();
+      updateCamera();
+      renderSkuList();
+      calculateAndRender();
+      animate();
+      if (window.lucide) window.lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
