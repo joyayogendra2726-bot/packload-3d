@@ -44,6 +44,7 @@
       .no-print { display: none !important; }
     }
   </style>
+  <meta name="google-adsense-account" content="ca-pub-8193967875319612" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8193967875319612" crossorigin="anonymous"></script>
 </head>
 <body class="min-h-screen antialiased">
@@ -327,11 +328,11 @@
       </ul>
       <div class="mt-5 rounded-xl border border-slate-800 bg-slate-950 p-3 text-center">
         <div class="text-2xl font-extrabold text-white">$9 <span class="text-xs font-normal text-slate-400">/ month</span></div>
-        <div class="text-[11px] text-emerald-400">Connect Stripe / LemonSqueezy / Play Billing here</div>
+        <div class="text-[11px] text-emerald-400">Secure Global Checkout • Instant Pro Activation</div>
       </div>
       <div class="mt-4 grid grid-cols-2 gap-2.5">
         <button id="activateProDemoBtn" type="button" class="rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400">
-          Test Pro Unlock (Free Demo)
+          Upgrade to Pro — $9/mo
         </button>
         <button id="cancelProModalBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700">
           Continue Free
@@ -382,9 +383,9 @@
 
     // === MONETIZATION CONFIG (Paste your live links here before GitHub Pages upload) ===
     const MONETIZATION_CONFIG = {
-      LEMONSQUEEZY_CHECKOUT_URL: '', // e.g. 'https://yourstore.lemonsqueezy.com/buy/xxxx'
+      LEMONSQUEEZY_CHECKOUT_URL: 'https://checkout.dodopayments.com/buy/pdt_0Nti56RlCnPhxI90zEXzB?quantity=1&redirect_url=https://joyayogendra2726-bot.github.io%2Fpackload-3d%2F%3Fpro%3Dactivated',
       FREIGHT_AFFILIATE_URL: '',     // e.g. 'https://www.freightos.com/?ref=yourid'
-      ADSENSE_PUB_ID: ''             // e.g. 'ca-pub-xxxxxxxxxxxxxxxx'
+      ADSENSE_PUB_ID: 'ca-pub-8193967875319612'
     };
 
     const containers = {
@@ -718,8 +719,22 @@
       document.getElementById('lbl3dTitle').textContent = p.v3d;
     });
 
-    // Pro Modal Controls
+    // Pro Modal Controls & Auto-Unlock
+    function unlockProMode(silent) {
+      isPro = true;
+      try { localStorage.setItem('packload_pro_active', '1'); } catch (e) {}
+      document.getElementById('planBadge').textContent = 'PRO ACTIVE ★';
+      document.getElementById('planBadge').className = 'rounded-full border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300';
+      document.getElementById('proBtnLabel').textContent = 'Pro Unlocked';
+      document.getElementById('skuLimitHint').textContent = 'Pro: Unlimited SKUs Unlocked';
+      document.getElementById('adSlotBanner').classList.add('hidden');
+      document.getElementById('proModal').classList.add('hidden');
+      document.getElementById('proModal').classList.remove('flex');
+      if (!silent) showToast('Pro Unlocked! Mixed SKUs & Branded PDF Manifest ready.');
+    }
+
     document.getElementById('proUpgradeBtn').addEventListener('click', () => {
+      if (isPro) { showToast('PackLoad 3D Pro is already active!'); return; }
       document.getElementById('proModal').classList.remove('hidden');
       document.getElementById('proModal').classList.add('flex');
     });
@@ -732,16 +747,11 @@
       document.getElementById('proModal').classList.remove('flex');
     });
     document.getElementById('activateProDemoBtn').addEventListener('click', () => {
-      if (MONETIZATION_CONFIG.LEMONSQUEEZY_CHECKOUT_URL) { window.open(MONETIZATION_CONFIG.LEMONSQUEEZY_CHECKOUT_URL, '_blank'); return; }
-      isPro = true;
-      document.getElementById('planBadge').textContent = 'PRO ACTIVE ★';
-      document.getElementById('planBadge').className = 'rounded-full border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300';
-      document.getElementById('proBtnLabel').textContent = 'Pro Unlocked';
-      document.getElementById('skuLimitHint').textContent = 'Pro: Unlimited SKUs Unlocked';
-      document.getElementById('adSlotBanner').classList.add('hidden');
-      document.getElementById('proModal').classList.add('hidden');
-      document.getElementById('proModal').classList.remove('flex');
-      showToast('Pro Unlocked! Mixed SKUs & Branded PDF Manifest ready.');
+      if (MONETIZATION_CONFIG.LEMONSQUEEZY_CHECKOUT_URL) {
+        window.open(MONETIZATION_CONFIG.LEMONSQUEEZY_CHECKOUT_URL, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      unlockProMode(false);
     });
 
     // Quote Affiliate Modal
@@ -839,6 +849,17 @@
 
     window.addEventListener('resize', resizeRenderer);
     window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('pro') === 'activated') {
+          unlockProMode(false);
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
+        } else if (localStorage.getItem('packload_pro_active') === '1') {
+          unlockProMode(true);
+        }
+      } catch (e) {}
       resizeRenderer();
       updateCamera();
       renderSkuList();
